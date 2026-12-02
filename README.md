@@ -9,8 +9,8 @@ against it, and send its answers to the real you to check.
 **Demo moment:** ask a friend's replica a question, then have the friend answer it for real. Compare the two side by
 side and rate how close the replica got.
 
-No API key is needed. AI runs on a model on your own machine (localhost), and if none is running the app uses a
-built-in personality engine.
+No API key is needed. AI runs through the **Ollama API** on your own machine (localhost), and if Ollama isn't running
+the app uses a built-in personality engine.
 
 ## Features
 
@@ -34,7 +34,7 @@ built-in personality engine.
 | 1 | Scaffold: Vite + React + TypeScript | `package.json`, `vite.config.ts` |
 | 2 | Question bank and questionnaire UI | `src/core/questions.ts`, `src/pages/Questionnaire.tsx` |
 | 3 | Data layer: Firebase Firestore, or browser storage as a fallback | `src/lib/store.ts`, `firebase.ts`, `local.ts` |
-| 4 | AI layer: local LLM on localhost, with the built-in engine as a fallback | `src/lib/localAI.ts`, `src/lib/brain.ts`, `src/core/engine.ts` |
+| 4 | AI layer: Ollama API on localhost, with the built-in engine as a fallback | `src/lib/localAI.ts`, `src/lib/brain.ts`, `src/core/engine.ts` |
 | 5 | Replica chatbot and share link | `src/components/Chat.tsx`, `src/pages/FriendHub.tsx` |
 | 6 | Guessing game and leaderboard | `src/components/GuessGame.tsx`, `Leaderboard.tsx`, `src/core/scoring.ts` |
 | 7 | Ask & Verify and Twin test | `src/components/Verify.tsx`, `TwinTest.tsx`, `src/pages/Dashboard.tsx` |
@@ -54,33 +54,55 @@ npm run dev
 
 Open http://localhost:5173. That's all you need. Data is saved in your browser and replies come from the built-in engine.
 
-### Optional: local AI (no API key)
+### Optional: Ollama for real AI (no API key)
 
-Install [Ollama](https://ollama.com), pull a model and keep it running:
+The app uses the [Ollama](https://ollama.com) API to run a language model on your own computer. It's free and needs
+no key.
+
+1. Install Ollama from https://ollama.com/download.
+2. Pull a model. `llama3.2` (3B) is a good fast default. `qwen2.5:7b` or `llama3.1:8b` are smarter if your machine can
+   handle them.
 
 ```bash
 ollama pull llama3.2
 ```
 
+3. Make sure Ollama is running (the desktop app starts it automatically), or run:
+
 ```bash
 ollama serve
 ```
 
-Restart `npm run dev`. The header pill changes from **Built-in engine** to **Local AI · llama3.2**. The local model
-now builds the profile, chats, plays the guessing game and judges answers. If it stops or returns bad output, the app
-falls back to the built-in engine for that request.
+4. Start the app with `npm run dev`. The header pill changes from **Built-in engine** to **Ollama · llama3.2**.
 
-Other local servers work too, as long as they're OpenAI-compatible (LM Studio, llama.cpp, vLLM). Copy `.env.example`
-to `.env` and set:
+**What Ollama does in the app:**
+
+| Feature | Ollama API call |
+|---|---|
+| Finding your installed models | `GET /api/tags` |
+| Building your personality profile | `POST /api/chat` with a JSON schema in `format` (structured output) |
+| Chatting as your replica | `POST /api/chat` |
+| The replica's guesses in the secret round | `POST /api/chat` with a schema that only allows each question's real options |
+| Scoring replica vs. real answers | `POST /api/chat` with a `{score, reasoning}` schema |
+
+Structured outputs mean even small models return valid JSON. If Ollama stops or a reply is unusable, that request falls
+back to the built-in engine, so the app never breaks. Older Ollama versions (before 0.5) that don't support schemas
+fall back to `format: "json"`.
+
+To choose a model or point at another server, copy `.env.example` to `.env`:
 
 ```bash
-LOCAL_LLM_URL=http://localhost:1234   # LM Studio's default port
-VITE_LOCAL_LLM_MODEL=                 # blank = first model the server lists
+VITE_LOCAL_LLM_MODEL=qwen2.5:7b        # blank = first installed model
+LOCAL_LLM_URL=http://localhost:11434   # Ollama's default
 ```
 
-How it connects: the browser calls `/llm/...` on the Vite dev server, which proxies it to `LOCAL_LLM_URL`. That avoids
-CORS issues. The local model is only reachable from the computer running it. Friends on other devices get the
-built-in engine's replies.
+**Other local servers:** LM Studio, llama.cpp and vLLM work too, through their OpenAI-compatible API. Set
+`LOCAL_LLM_URL` to their address (LM Studio uses `http://localhost:1234`). The app detects which kind of server it's
+talking to.
+
+**How it connects:** the browser calls `/llm/...` on the Vite dev server, which proxies it to Ollama, so there are no
+CORS issues. Ollama is only reachable from the computer running it, so friends on other devices get the built-in
+engine's replies.
 
 ### Optional: Firebase (share with friends on other devices)
 

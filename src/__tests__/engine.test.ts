@@ -161,6 +161,13 @@ describe('local AI response handling', () => {
   });
 });
 
+it('accepts guesses in { questionId: value } form (Ollama structured output)', () => {
+  expect(normalizeGuesses({ s_pineapple: 'Absolutely not', s_textback: '2' }, SECRET_QUESTIONS)).toEqual([
+    { questionId: 's_pineapple', value: 'Absolutely not' },
+    { questionId: 's_textback', value: '2' },
+  ]);
+});
+
 it('question bank is well formed', () => {
   const ids = [...CORE_QUESTIONS, ...SECRET_QUESTIONS].map((q) => q.id);
   expect(new Set(ids).size).toBe(ids.length);

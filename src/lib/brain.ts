@@ -1,4 +1,4 @@
-// The "brain" the app talks to. Each function uses the local LLM when one is running on
+// The "brain" the app talks to. Each function uses the local LLM (Ollama) when one is running on
 // localhost, and falls back to the built-in engine (src/core/engine.ts) otherwise, so the
 // app always works.
 import * as engine from '../core/engine';
@@ -88,7 +88,13 @@ export function normalizeProfile(raw: any, base: PersonalityProfile): Personalit
 
 /** Keep only guesses that are legal answers to the given questions. */
 export function normalizeGuesses(raw: any, questions: Question[]): Guess[] {
-  const list: any[] = Array.isArray(raw?.guesses) ? raw.guesses : Array.isArray(raw) ? raw : [];
+  const list: any[] = Array.isArray(raw?.guesses)
+    ? raw.guesses
+    : Array.isArray(raw)
+      ? raw
+      : raw && typeof raw === 'object'
+        ? Object.entries(raw).map(([questionId, value]) => ({ questionId, value })) // { "s_party": "…" } form
+        : [];
   return questions.flatMap((q) => {
     const g = list.find((x) => x?.questionId === q.id);
     const value = String(g?.value ?? '').trim();
@@ -154,6 +160,49 @@ How to answer:
 ${askerName ? `- You're talking to ${askerName}. Use their name now and then.` : ''}`;
 }
 
+// JSON schemas for Ollama structured outputs (`format`). The model's reply must match them.
+const strArr = { type: 'array', items: { type: 'string' } };
+const PROFILE_SCHEMA = {
+  type: 'object',
+  properties: {
+    archetype: { type: 'string' },
+    summary: { type: 'string' },
+    traits: {
+      type: 'object',
+      properties: Object.fromEntries(TRAIT_KEYS.map((k) => [k, { type: 'integer', minimum: 0, maximum: 100 }])),
+      required: TRAIT_KEYS,
+    },
+    humorStyle: { type: 'string' },
+    decisionStyle: { type: 'string' },
+    values: strArr,
+    likes: strArr,
+    dislikes: strArr,
+    speechStyle: {
+      type: 'object',
+      properties: { tone: { type: 'string' }, quirks: strArr, samplePhrases: strArr },
+      required: ['tone', 'quirks', 'samplePhrases'],
+    },
+  },
+  required: ['archetype', 'summary', 'traits', 'humorStyle', 'decisionStyle', 'values', 'likes', 'dislikes', 'speechStyle'],
+};
+
+/** One property per question, limited to that question's legal answers. */
+function guessSchema(questions: Question[]) {
+  return {
+    type: 'object',
+    properties: Object.fromEntries(
+      questions.map((q) => [q.id, { type: 'string', enum: q.kind === 'scale' ? ['1', '2', '3', '4', '5'] : q.options }]),
+    ),
+    required: questions.map((q) => q.id),
+  };
+}
+
+const JUDGE_SCHEMA = {
+  type: 'object',
+  properties: { score: { type: 'integer', minimum: 0, maximum: 100 }, reasoning: { type: 'string' } },
+  required: ['score', 'reasoning'],
+};
+
 const JUDGE_SYSTEM = `You judge how well a replica predicted a real person's answer to a question.
 Score 0-100 on whether the replica captured the same substance, opinion or decision as the real answer.
 Same core choice or opinion is worth a lot even if the wording differs. Tone and style are a small bonus.
@@ -168,7 +217,7 @@ export async function makeProfile(name: string, answers: AnsweredQuestion[]): Pr
     async () => {
       const raw = await complete({
         system: PROFILE_SYSTEM,
-        json: true,
+        schema: PROFILE_SCHEMA,
         temperature: 0.6,
         messages: [{ role: 'user', content: `Name: ${name}\n\nQuestionnaire:\n${answersToText(answers)}\n\nReturn JSON with exactly this shape:\n${PROFILE_SHAPE}` }],
       });
@@ -223,7 +272,7 @@ export async function guessSecrets(
         .join('\n');
       const raw = await complete({
         system: personaSystem(name, profile, answers),
-        json: true,
+        schema: guessSchema(questions),
         temperature: 0.4,
         messages: [
           {
@@ -232,7 +281,7 @@ export async function guessSecrets(
 For option questions, copy one option exactly. For 1-5 questions, give the number as a string.
 ${list}
 
-Reply with a single JSON object and nothing else: { "guesses": [ { "questionId": "...", "value": "..." } ] }`,
+Reply with a single JSON object mapping each question id to your answer, e.g. { "${questions[0]?.id}": "..." }`,
           },
         ],
       });
@@ -259,7 +308,7 @@ export async function judgeMatch(name: string, question: string, replicaAnswer: 
     async () => {
       const raw = await complete({
         system: JUDGE_SYSTEM,
-        json: true,
+        schema: JUDGE_SCHEMA,
         temperature: 0.1,
         messages: [{ role: 'user', content: `Person: ${name}\nQuestion: ${question}\n\nReplica's answer: ${replicaAnswer}\n\n${name}'s real answer: ${realAnswer}` }],
       });

@@ -22,9 +22,15 @@ export default function App() {
         {ai && (
           <span
             className={ai.available ? 'mode-pill pill-on' : 'mode-pill'}
-            title={ai.available ? `Using your local model at ${ai.baseUrl}` : 'No local model found on localhost. Start Ollama for smarter replies.'}
+            title={
+              ai.available
+                ? `Using ${ai.kind === 'ollama' ? 'Ollama' : 'your local model server'} on localhost`
+                : ai.kind === 'ollama'
+                  ? 'Ollama is running but has no models. Run: ollama pull llama3.2'
+                  : 'No local model found on localhost. Start Ollama for smarter replies.'
+            }
           >
-            {ai.available ? `Local AI · ${ai.model}` : 'Built-in engine'}
+            {ai.available ? `${ai.kind === 'ollama' ? 'Ollama' : 'Local AI'} · ${ai.model}` : ai.kind === 'ollama' ? 'Ollama: no model pulled' : 'Built-in engine'}
           </span>
         )}
         {store.mode === 'local' && (
