@@ -1,44 +1,40 @@
 # Doppelgänger
 
-Build a digital replica of your personality, then see if your friends can tell the difference.
+How well do your friends really know you, and can an AI beat them?
 
-You answer questions about your preferences, decision-making, humor and opinions. The app turns them into a
-personality profile and a chatbot that talks like you. Friends chat with your replica, play "guess my answers"
-against it, and send its answers to the real you to check.
+1. **You answer 20 multiple-choice questions** about your preferences, decision-making, humor, opinions and values.
+2. **Then 5 bonus questions.** Your answers are stored privately and an AI builds your personality profile.
+3. **You get a link to send to friends.** They answer the exact same 25 questions the way they think you did.
+4. **Everyone gets a match percentage**, a breakdown by category, and an AI-written compatibility verdict.
+5. **The AI plays too.** It answers all 25 questions using only your personality profile (never your actual answers)
+   and gets its own match percentage. Did your friends beat it?
 
-**Demo moment:** ask a friend's replica a question, then have the friend answer it for real. Compare the two side by
-side and rate how close the replica got.
+**Demo moment:** a friend finishes your quiz and sees "You: 76% vs AI: 28%", with a verdict about which questions
+they nailed and which ones exposed them.
 
-No API key is needed. AI runs through the **Ollama API** on your own machine (localhost), and if Ollama isn't running
-the app uses a built-in personality engine.
+No API key is needed. AI runs through the **Ollama API** on your own machine (localhost). If Ollama isn't running, the
+app uses a built-in personality engine instead.
 
-## Features
+## How scoring works
 
-- **Personality questionnaire:** 20 questions (scales, choices and free text), plus a 10-question secret round.
-- **Personality profile:** an archetype, a summary, five trait scores, humor and decision style, values, likes and
-  dislikes, and a "voice" section (writing quirks and phrases you'd say).
-- **Replica chatbot:** answers in your voice. It copies lowercase, emoji and "lol" habits and reasons from your traits.
-- **Share link:** friends enter their name, then chat with your replica.
-- **Guess my answers:** friends guess your secret-round answers. The replica guesses too, using only your profile (it
-  never sees those answers). The leaderboard shows who knows you best, friends or the machine.
-- **Ask & Verify:** under any replica reply, a friend can tap *"Ask the real one"*. It lands in your inbox. You write
-  your real answer before seeing the replica's, then rate the match.
-- **Twin test:** the same check on one screen, for live demos. Pick a question, the replica answers in secret, you
-  answer, then reveal both.
-- **Replica accuracy:** the average of all your ratings, shown on your dashboard.
+- **Match %** = answers matched ÷ 25. It's exact, so the AI can't fudge it.
+- **Category breakdown:** match % for Preferences, Decision-making, Humor, Opinions, Values and Bonus.
+- **Compatibility verdict:** a headline and two sentences written by the AI (Ollama), mentioning specific hits and
+  misses. Without Ollama, the built-in engine writes it.
+- **The AI's guesses:** made from the personality profile alone. With Ollama, the reply is limited by a JSON schema to
+  the real options for each question.
 
-## The build, step by step
+## Project layout
 
-| Step | What | Where |
-|---|---|---|
-| 1 | Scaffold: Vite + React + TypeScript | `package.json`, `vite.config.ts` |
-| 2 | Question bank and questionnaire UI | `src/core/questions.ts`, `src/pages/Questionnaire.tsx` |
-| 3 | Data layer: Firebase Firestore, or browser storage as a fallback | `src/lib/store.ts`, `firebase.ts`, `local.ts` |
-| 4 | AI layer: Ollama API on localhost, with the built-in engine as a fallback | `src/lib/localAI.ts`, `src/lib/brain.ts`, `src/core/engine.ts` |
-| 5 | Replica chatbot and share link | `src/components/Chat.tsx`, `src/pages/FriendHub.tsx` |
-| 6 | Guessing game and leaderboard | `src/components/GuessGame.tsx`, `Leaderboard.tsx`, `src/core/scoring.ts` |
-| 7 | Ask & Verify and Twin test | `src/components/Verify.tsx`, `TwinTest.tsx`, `src/pages/Dashboard.tsx` |
-| 8 | Firestore security rules and deploy config | `firestore.rules`, `firebase.json` |
+| What | Where |
+|---|---|
+| Question bank (20 core + 5 bonus, all multiple choice) | `src/core/questions.ts` |
+| Match scoring and category breakdown | `src/core/scoring.ts` |
+| Built-in engine (profile, AI guesses, verdicts) | `src/core/engine.ts` |
+| Ollama client and the AI functions | `src/lib/localAI.ts`, `src/lib/brain.ts` |
+| Storage: Firebase Firestore, or browser storage | `src/lib/store.ts`, `firebase.ts`, `local.ts` |
+| Pages: home, your questions, your results, friend quiz | `src/pages/` |
+| Security rules | `firestore.rules` |
 
 ## Run it
 
@@ -81,9 +77,8 @@ ollama serve
 |---|---|
 | Finding your installed models | `GET /api/tags` |
 | Building your personality profile | `POST /api/chat` with a JSON schema in `format` (structured output) |
-| Chatting as your replica | `POST /api/chat` |
-| The replica's guesses in the secret round | `POST /api/chat` with a schema that only allows each question's real options |
-| Scoring replica vs. real answers | `POST /api/chat` with a `{score, reasoning}` schema |
+| The AI answering your 25 questions from your profile | `POST /api/chat` with a schema that only allows each question's options |
+| Compatibility verdict for each player | `POST /api/chat` with a `{headline, text}` schema |
 
 Structured outputs mean even small models return valid JSON. If Ollama stops or a reply is unusable, that request falls
 back to the built-in engine, so the app never breaks. Older Ollama versions (before 0.5) that don't support schemas
@@ -101,8 +96,8 @@ LOCAL_LLM_URL=http://localhost:11434   # Ollama's default
 talking to.
 
 **How it connects:** the browser calls `/llm/...` on the Vite dev server, which proxies it to Ollama, so there are no
-CORS issues. Ollama is only reachable from the computer running it, so friends on other devices get the built-in
-engine's replies.
+CORS issues. Ollama is only reachable from the computer running it. Friends playing on other devices get verdicts from the
+built-in engine. The AI's own answers and verdict are made once, on your computer, when you finish your questions.
 
 ### Optional: Firebase (share with friends on other devices)
 
@@ -133,27 +128,16 @@ npm run build && firebase deploy
 ### How the data is protected (`firestore.rules`)
 
 - Everyone signs in anonymously, so each browser gets its own ID.
-- Anyone with the link can read a replica's public persona, which is needed to chat with it.
-- **Secret-round answers** are hidden from friends until they've submitted their own guesses. Each friend gets
-  exactly one run, and it can't be edited afterwards.
-- Only the owner can answer Ask & Verify questions or change the replica.
+- Anyone with the link can see your name and personality profile.
+- **Your answers are hidden** from a friend until they've submitted their own. Each friend gets exactly one try, and
+  afterwards they can only add their AI verdict, not change their answers.
+- Only you can change your answers or delete the game.
 
 ## Scripts
 
 | Command | What it does |
 |---|---|
 | `npm run dev` | Dev server with the local AI proxy |
-| `npm test` | Unit tests (engine, scoring, AI response parsing) |
+| `npm test` | Unit tests (questions, scoring, engine, Ollama response parsing) |
 | `npm run build` | Typecheck and production build in `dist/` |
 | `npm run preview` | Serve the production build locally (the local AI proxy works here too) |
-
-## Project layout
-
-```
-src/
-  core/         pure logic, no UI: types, question bank, scoring, built-in engine
-  lib/          storage (Firebase / local), local AI client, brain (AI with engine fallback)
-  components/   chat, guessing game, leaderboard, verify cards, twin test, profile
-  pages/        Home, Questionnaire, Dashboard (owner), FriendHub (friends)
-firestore.rules Firestore security rules
-```

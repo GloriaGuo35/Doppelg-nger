@@ -15,7 +15,7 @@ service cloud.firestore {
         return signedIn() && exists(/databases/$(database)/documents/replicas/$(rid)/runs/$(request.auth.uid));
       }
 
-      // Anyone with the link can see the persona (needed to chat with it).
+      // Anyone with the link can see the name and personality profile.
       allow read: if true;
       allow create: if signedIn()
         && request.resource.data.ownerId == request.auth.uid
@@ -26,35 +26,24 @@ service cloud.firestore {
         && request.resource.data.ownerId == resource.data.ownerId;
       allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
 
-      // Secret-round answers: hidden from friends until they've submitted their guesses.
+      // The person's own answers: hidden from friends until they've submitted theirs.
       match /private/{docId} {
         allow read: if isOwner() || hasPlayed();
         allow write: if isOwner();
       }
 
-      // Guessing-game runs. Friends get exactly one, stored under their uid, and can't edit it.
-      // The owner writes the AI replica's run under the fixed id "ai-replica".
+      // Runs. Friends get exactly one, stored under their uid. Afterwards they may only add the
+      // AI-written "insight" to it, not change their answers. The owner writes the AI's run
+      // under the fixed id "ai-replica".
       match /runs/{runId} {
         allow read: if isOwner() || hasPlayed();
         allow create: if signedIn() && (
           (runId == request.auth.uid && !isOwner() && request.resource.data.isAI == false)
           || (runId == 'ai-replica' && isOwner())
         );
-        allow update: if runId == 'ai-replica' && isOwner();
-        allow delete: if isOwner();
-      }
-
-      // Ask & Verify. Anyone can ask; only the real person can answer.
-      match /questions/{qid} {
-        allow read: if true;
-        allow create: if signedIn()
-          && request.resource.data.askerId == request.auth.uid
-          && request.resource.data.question is string
-          && request.resource.data.question.size() <= 500
-          && !('realAnswer' in request.resource.data)
-          && !('match' in request.resource.data);
-        allow update: if isOwner()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['realAnswer', 'match', 'answeredAt']);
+        allow update: if (runId == 'ai-replica' && isOwner())
+          || (signedIn() && runId == request.auth.uid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['insight']));
         allow delete: if isOwner();
       }
     }

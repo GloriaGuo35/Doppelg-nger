@@ -1,13 +1,12 @@
-import type { Answer, MatchResult, PredictionRun, Replica, VerifyItem } from '../core/types';
+import type { Answer, Insight, PredictionRun, Replica } from '../core/types';
 import type { FirebaseOptions } from 'firebase/app';
 import { firebaseConfig } from './config';
 import { localStore } from './local';
 
-export type ReplicaPatch = Partial<Pick<Replica, 'name' | 'status' | 'coreAnswers' | 'profile'>>;
-export type NewRun = Omit<PredictionRun, 'id' | 'createdAt'>;
-export type NewVerify = Pick<VerifyItem, 'askerName' | 'question' | 'replicaAnswer'>;
+export type ReplicaPatch = Partial<Pick<Replica, 'name' | 'status' | 'profile'>>;
+export type NewRun = Omit<PredictionRun, 'id' | 'createdAt' | 'insight'>;
 
-/** The ID used for the AI replica's own run in the prediction game. */
+/** The ID used for the AI's own run. */
 export const AI_RUN_ID = 'ai-replica';
 
 /** Everything the app persists. Backed by Firebase, or by localStorage in local mode. */
@@ -22,19 +21,16 @@ export interface Store {
   deleteReplica(id: string): Promise<void>;
   myReplicas(): Promise<Replica[]>;
 
-  /** Secret-round answers. Only the owner, or someone who already played, may read them. */
-  setSecretAnswers(id: string, answers: Answer[]): Promise<void>;
-  getSecretAnswers(id: string): Promise<Answer[] | null>;
+  /** The person's own answers (all 25). Only the owner, or someone who already played, may read them. */
+  setAnswers(id: string, answers: Answer[]): Promise<void>;
+  getAnswers(id: string): Promise<Answer[] | null>;
 
-  /** Submit a run of the guessing game. `runId` is only for the AI replica's run. */
-  /** Returns the stored run's ID. */
+  /** Submit a friend's (or, with `runId`, the AI's) answers. Returns the stored run's ID. */
   submitRun(id: string, run: NewRun, runId?: string): Promise<string>;
   listRuns(id: string): Promise<PredictionRun[]>;
   hasPlayed(id: string): Promise<boolean>;
-
-  createVerify(id: string, item: NewVerify): Promise<VerifyItem>;
-  listVerify(id: string): Promise<VerifyItem[]>;
-  resolveVerify(id: string, itemId: string, realAnswer: string, match: MatchResult): Promise<void>;
+  /** Save the AI-written compatibility verdict on a run. */
+  setInsight(id: string, runId: string, insight: Insight): Promise<void>;
 }
 
 /** Firebase is only downloaded when it's configured, which keeps local mode light. */

@@ -1,27 +1,24 @@
 // Firebase mode: Firestore for data, anonymous Auth for identity.
 //
 // Firestore layout (see firestore.rules for who can read/write what):
-//   replicas/{id}                  public persona: name, profile, core answers
-//   replicas/{id}/private/secret   secret-round answers (owner, or friends after they play)
-//   replicas/{id}/runs/{uid}       one guessing-game run per friend, plus "ai-replica"
-//   replicas/{id}/questions/{qid}  Ask & Verify items
+//   replicas/{id}                  public: name, profile
+//   replicas/{id}/private/secret   the person's answers (owner, or friends after they play)
+//   replicas/{id}/runs/{uid}       one run per friend, plus "ai-replica"
 import { initializeApp, type FirebaseOptions } from 'firebase/app';
 import { getAuth, onAuthStateChanged, signInAnonymously, type User } from 'firebase/auth';
 import {
-  addDoc,
   collection,
   deleteDoc,
   doc,
   getDoc,
   getDocs,
   getFirestore,
-  orderBy,
   query,
   setDoc,
   updateDoc,
   where,
 } from 'firebase/firestore';
-import type { Answer, PredictionRun, Replica, VerifyItem } from '../core/types';
+import type { Answer, PredictionRun, Replica } from '../core/types';
 import type { Store } from './store';
 
 /** Firestore rejects `undefined` values. */
@@ -60,7 +57,7 @@ export function firebaseStore(config: FirebaseOptions): Store {
     async createReplica(name) {
       const { uid } = await user();
       const ref = doc(collection(db, 'replicas'));
-      const replica: Replica = { id: ref.id, ownerId: uid, name, status: 'draft', coreAnswers: [], profile: null, createdAt: Date.now() };
+      const replica: Replica = { id: ref.id, ownerId: uid, name, status: 'draft', profile: null, createdAt: Date.now() };
       await setDoc(ref, replica);
       return ref.id;
     },
@@ -83,11 +80,11 @@ export function firebaseStore(config: FirebaseOptions): Store {
       return snap.docs.map((d) => ({ ...(d.data() as Replica), id: d.id })).sort((a, b) => b.createdAt - a.createdAt);
     },
 
-    async setSecretAnswers(id, answers) {
+    async setAnswers(id, answers) {
       await user();
       await setDoc(doc(db, 'replicas', id, 'private', 'secret'), { answers });
     },
-    async getSecretAnswers(id) {
+    async getAnswers(id) {
       await user();
       try {
         const snap = await getDoc(doc(db, 'replicas', id, 'private', 'secret'));
@@ -121,20 +118,9 @@ export function firebaseStore(config: FirebaseOptions): Store {
       }
     },
 
-    async createVerify(id, item) {
-      const { uid } = await user();
-      const data = { ...item, askerId: uid, createdAt: Date.now() };
-      const ref = await addDoc(collection(db, 'replicas', id, 'questions'), data);
-      return { ...data, id: ref.id };
-    },
-    async listVerify(id) {
+    async setInsight(id, runId, insight) {
       await user();
-      const snap = await getDocs(query(collection(db, 'replicas', id, 'questions'), orderBy('createdAt', 'desc')));
-      return snap.docs.map((d) => ({ ...(d.data() as VerifyItem), id: d.id }));
-    },
-    async resolveVerify(id, itemId, realAnswer, match) {
-      await user();
-      await updateDoc(doc(db, 'replicas', id, 'questions', itemId), clean({ realAnswer, match, answeredAt: Date.now() }));
+      await updateDoc(doc(db, 'replicas', id, 'runs', runId), clean({ insight }));
     },
   };
 }

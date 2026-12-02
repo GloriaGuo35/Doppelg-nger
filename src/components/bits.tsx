@@ -76,13 +76,3 @@ export function Loading({ text = 'Loading…' }: { text?: string }) {
 export function ErrorBox({ error }: { error: Error }) {
   return <div className="card error">Something went wrong: {error.message}</div>;
 }
-
-export function Typing() {
-  return (
-    <span className="typing" aria-label="typing">
-      <i />
-      <i />
-      <i />
-    </span>
-  );
-}

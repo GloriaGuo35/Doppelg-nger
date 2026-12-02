@@ -30,33 +30,18 @@ export default function ProfileCard({ name, profile }: { name: string; profile: 
         </div>
       </section>
 
-      <div className="grid-2">
-        <section className="card">
-          <h3>Humor</h3>
-          <p>{profile.humorStyle}</p>
-          <h3>Decision-making</h3>
-          <p>{profile.decisionStyle}</p>
-        </section>
-        <section className="card">
-          <h3>Voice</h3>
-          <p className="muted">{profile.speechStyle.tone}</p>
-          <ul className="bullets">
-            {profile.speechStyle.quirks.map((q) => (
-              <li key={q}>{q}</li>
-            ))}
-          </ul>
-          {profile.speechStyle.samplePhrases.length > 0 && (
-            <>
-              <h3>Sounds like</h3>
-              {profile.speechStyle.samplePhrases.map((p) => (
-                <p key={p} className="quote">
-                  “{p}”
-                </p>
-              ))}
-            </>
-          )}
-        </section>
-      </div>
+      <section className="card">
+        <div className="grid-2">
+          <div>
+            <h3>Humor</h3>
+            <p>{profile.humorStyle}</p>
+          </div>
+          <div>
+            <h3>Decision-making</h3>
+            <p>{profile.decisionStyle}</p>
+          </div>
+        </div>
+      </section>
 
       <div className="grid-3">
         <ChipList title="Values" items={profile.values} />

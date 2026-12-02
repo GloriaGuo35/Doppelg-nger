@@ -1,16 +1,15 @@
 // Local mode: everything lives in this browser's localStorage. Good for trying the app
 // out and for single-device demos; share links won't work on other devices.
-import type { Answer, PredictionRun, Replica, VerifyItem } from '../core/types';
+import type { Answer, PredictionRun, Replica } from '../core/types';
 import type { Store } from './store';
 
 interface DB {
   replicas: Record<string, Replica>;
   secrets: Record<string, Answer[]>;
   runs: Record<string, PredictionRun[]>;
-  verify: Record<string, VerifyItem[]>;
 }
 
-const KEY = 'doppelganger:db';
+const KEY = 'doppelganger:db:v2';
 const UID_KEY = 'doppelganger:uid';
 
 let memory: DB | null = null;
@@ -22,7 +21,7 @@ function load(): DB {
   } catch {
     memory = null;
   }
-  memory ??= { replicas: {}, secrets: {}, runs: {}, verify: {} };
+  memory ??= { replicas: {}, secrets: {}, runs: {} };
   return memory;
 }
 
@@ -62,7 +61,7 @@ export function localStore(): Store {
     async createReplica(name) {
       const db = load();
       const id = newId();
-      db.replicas[id] = { id, ownerId: uidSync(), name, status: 'draft', coreAnswers: [], profile: null, createdAt: Date.now() };
+      db.replicas[id] = { id, ownerId: uidSync(), name, status: 'draft', profile: null, createdAt: Date.now() };
       save(db);
       return id;
     },
@@ -80,7 +79,6 @@ export function localStore(): Store {
       delete db.replicas[id];
       delete db.secrets[id];
       delete db.runs[id];
-      delete db.verify[id];
       save(db);
     },
     async myReplicas() {
@@ -90,12 +88,12 @@ export function localStore(): Store {
         .sort((a, b) => b.createdAt - a.createdAt);
     },
 
-    async setSecretAnswers(id, answers) {
+    async setAnswers(id, answers) {
       const db = load();
       db.secrets[id] = answers;
       save(db);
     },
-    async getSecretAnswers(id) {
+    async getAnswers(id) {
       return load().secrets[id] ?? null;
     },
 
@@ -115,22 +113,13 @@ export function localStore(): Store {
     // In local mode everyone shares one browser, so allow unlimited plays.
     hasPlayed: async () => false,
 
-    async createVerify(id, item) {
+    async setInsight(id, runId, insight) {
       const db = load();
-      const entry: VerifyItem = { ...item, id: newId(), askerId: uidSync(), createdAt: Date.now() };
-      (db.verify[id] ??= []).push(entry);
-      save(db);
-      return entry;
-    },
-    async listVerify(id) {
-      return [...(load().verify[id] ?? [])].sort((a, b) => b.createdAt - a.createdAt);
-    },
-    async resolveVerify(id, itemId, realAnswer, match) {
-      const db = load();
-      const item = db.verify[id]?.find((v) => v.id === itemId);
-      if (!item) throw new Error('Question not found');
-      Object.assign(item, { realAnswer, match, answeredAt: Date.now() });
-      save(db);
+      const run = db.runs[id]?.find((r) => r.id === runId);
+      if (run) {
+        run.insight = insight;
+        save(db);
+      }
     },
   };
 }

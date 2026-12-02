@@ -1,39 +1,27 @@
 // Core data types for Doppelgänger.
 
-export type Category = 'preferences' | 'decisions' | 'humor' | 'opinions' | 'values' | 'secret';
+export type Category = 'preferences' | 'decisions' | 'humor' | 'opinions' | 'values' | 'bonus';
 
-export type QuestionKind = 'choice' | 'scale' | 'text';
+export type TraitKey = 'openness' | 'conscientiousness' | 'extraversion' | 'agreeableness' | 'steadiness';
 
+/** How much picking an option says about each trait (-1..1). Used by the built-in engine. */
+export type TraitHint = Partial<Record<TraitKey, number>>;
+
+/** Every question is multiple choice. */
 export interface Question {
   id: string;
   category: Category;
-  kind: QuestionKind;
   prompt: string;
-  /** For `choice` questions. */
-  options?: string[];
-  /** For `scale` questions (1..5): labels for the low and high ends. */
-  scale?: [low: string, high: string];
-  /** Which personality trait a scale question feeds (used by the offline brain). */
-  trait?: TraitKey;
-  /** If true, a high score on the scale means a LOW score on the trait. */
-  invert?: boolean;
-  optional?: boolean;
-  placeholder?: string;
+  options: string[];
+  /** One trait hint per option, same order as `options`. */
+  hints: TraitHint[];
 }
 
 export interface Answer {
   questionId: string;
-  /** Choice label, "1".."5" for scales, or free text. */
+  /** The chosen option, exactly as written in `options`. */
   value: string;
 }
-
-/** An answer with its question attached, the shape sent to the AI. */
-export interface AnsweredQuestion {
-  question: Question;
-  value: string;
-}
-
-export type TraitKey = 'openness' | 'conscientiousness' | 'extraversion' | 'agreeableness' | 'steadiness';
 
 export interface Trait {
   key: TraitKey;
@@ -55,63 +43,30 @@ export interface PersonalityProfile {
   values: string[];
   likes: string[];
   dislikes: string[];
-  speechStyle: {
-    tone: string;
-    quirks: string[];
-    samplePhrases: string[];
-  };
 }
 
+/** The public part of a replica. The person's own answers are stored privately. */
 export interface Replica {
   id: string;
   ownerId: string;
   name: string;
   status: 'draft' | 'ready';
-  /** Answers to the core questionnaire. These build the persona. */
-  coreAnswers: Answer[];
   profile: PersonalityProfile | null;
   createdAt: number;
 }
 
-export interface Guess {
-  questionId: string;
-  value: string;
+/** AI-written compatibility verdict for one player. */
+export interface Insight {
+  headline: string;
+  text: string;
 }
 
-/** One attempt at the "guess my secret answers" game, by a friend or by the AI replica. */
+/** One attempt at matching the person's answers, by a friend or by the AI. */
 export interface PredictionRun {
   id: string;
   playerName: string;
   isAI: boolean;
-  guesses: Guess[];
+  guesses: Answer[];
+  insight?: Insight;
   createdAt: number;
-}
-
-export interface MatchResult {
-  /** 0..100, the final score (picked by the real person). */
-  score: number;
-  verdict: string;
-  /** 0..100, the engine's automatic text-similarity estimate. */
-  autoScore: number;
-}
-
-/**
- * "Ask & Verify": someone asks the replica a question, the real person answers it too,
- * and they rate how close the replica got.
- */
-export interface VerifyItem {
-  id: string;
-  askerId: string;
-  askerName: string;
-  question: string;
-  replicaAnswer: string;
-  realAnswer?: string;
-  match?: MatchResult;
-  createdAt: number;
-  answeredAt?: number;
-}
-
-export interface ChatMessage {
-  role: 'user' | 'replica';
-  text: string;
 }
