@@ -12,7 +12,7 @@ How well do your friends really know you, and can an AI beat them?
 
 **Demo moment:** a friend finishes and sees "You: 80% vs AI: 40%", plus a verdict about what they got right.
 
-**Tech stack:** React + TypeScript frontend (HTML/CSS/JS), an **Express backend with its own REST API**, and the
+**Tech stack:** React frontend in plain JavaScript (HTML/CSS/JS), an **Express backend with its own REST API**, and the
 **Ollama API** for AI. No API key is needed: Ollama runs on your own machine. If Ollama isn't running, the app uses a
 built-in personality engine instead.
 
@@ -28,13 +28,13 @@ built-in personality engine instead.
 
 | What | Where |
 |---|---|
-| Question bank (20 core + 5 bonus, all multiple choice) | `src/core/questions.ts` |
-| Match scoring | `src/core/scoring.ts` |
-| Built-in engine (profile, AI guesses, verdicts) | `src/core/engine.ts` |
-| Ollama client and the AI functions | `src/lib/localAI.ts`, `src/lib/brain.ts` |
-| **Express backend:** REST API and JSON-file database | `server/app.ts`, `server/db.ts`, `server/index.ts` |
-| Backend ↔ Ollama connection | `server/ollama.ts` |
-| Frontend API client | `src/lib/api.ts` (optional Firebase alternative: `src/lib/firebase.ts`) |
+| Question bank (20 core + 5 bonus, all multiple choice) | `src/core/questions.js` |
+| Match scoring | `src/core/scoring.js` |
+| Built-in engine (profile, AI guesses, verdicts) | `src/core/engine.js` |
+| Ollama client and the AI functions | `src/lib/localAI.js`, `src/lib/brain.js` |
+| **Express backend:** REST API and JSON-file database | `server/app.js`, `server/db.js`, `server/index.js` |
+| Backend ↔ Ollama connection | `server/ollama.js` |
+| Frontend API client | `src/lib/api.js` (optional Firebase alternative: `src/lib/firebase.js`) |
 | Pages: home, your questions, your results, friend quiz | `src/pages/` |
 | Security rules | `firestore.rules` |
 

@@ -1,0 +1,70 @@
+export default function ProfileCard({ name, profile }) {
+  return (
+    <div className="profile">
+      <section className="card profile-hero">
+        <p className="eyebrow">{name}'s personality profile</p>
+        <h2 className="archetype">{profile.archetype}</h2>
+        <p className="lead">{profile.summary}</p>
+      </section>
+
+      <section className="card">
+        <h3>Traits</h3>
+        <div className="traits">
+          {profile.traits.map((t) => (
+            <div key={t.key} className="trait">
+              <div className="trait-head">
+                <span>{t.label}</span>
+                <span className="muted">{t.score}</span>
+              </div>
+              <div className="trait-bar">
+                <div className="trait-fill" style={{ width: `${t.score}%` }} />
+              </div>
+              <div className="trait-ends">
+                <span>{t.low}</span>
+                <span>{t.high}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="card">
+        <div className="grid-2">
+          <div>
+            <h3>Humor</h3>
+            <p>{profile.humorStyle}</p>
+          </div>
+          <div>
+            <h3>Decision-making</h3>
+            <p>{profile.decisionStyle}</p>
+          </div>
+        </div>
+      </section>
+
+      <div className="grid-3">
+        <ChipList title="Values" items={profile.values} />
+        <ChipList title="Likes" items={profile.likes} tone="good" />
+        <ChipList title="Dislikes" items={profile.dislikes} tone="low" />
+      </div>
+    </div>
+  );
+}
+
+function ChipList({ title, items, tone }) {
+  return (
+    <section className="card">
+      <h3>{title}</h3>
+      <div className="chips">
+        {items.length ? (
+          items.map((i) => (
+            <span key={i} className={`chip ${tone ? `chip-${tone}` : ''}`}>
+              {i}
+            </span>
+          ))
+        ) : (
+          <span className="muted">Nothing yet</span>
+        )}
+      </div>
+    </section>
+  );
+}
