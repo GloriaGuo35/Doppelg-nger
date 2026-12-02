@@ -286,8 +286,7 @@ a {
   text-decoration: underline;
 }
 
-.input,
-.textarea {
+.input {
   width: 100%;
   font: inherit;
   padding: 12px 14px;
@@ -298,16 +297,10 @@ a {
   outline: none;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
-.input:focus,
-.textarea:focus {
+.input:focus {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 20%, transparent);
 }
-.textarea {
-  resize: vertical;
-  min-height: 96px;
-}
-
 .chip {
   display: inline-flex;
   align-items: center;
