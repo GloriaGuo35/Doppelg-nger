@@ -109,12 +109,12 @@ export function firebaseStore(config: FirebaseOptions): Store {
         return [];
       }
     },
-    async hasPlayed(id) {
+    async playedRunId(id) {
       const { uid } = await user();
       try {
-        return (await getDoc(doc(db, 'replicas', id, 'runs', uid))).exists();
+        return (await getDoc(doc(db, 'replicas', id, 'runs', uid))).exists() ? uid : null;
       } catch {
-        return false;
+        return null;
       }
     },
 

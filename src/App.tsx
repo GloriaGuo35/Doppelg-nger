@@ -33,11 +33,9 @@ export default function App() {
             {ai.available ? `${ai.kind === 'ollama' ? 'Ollama' : 'Local AI'} · ${ai.model}` : ai.kind === 'ollama' ? 'Ollama: no model pulled' : 'Built-in engine'}
           </span>
         )}
-        {store.mode === 'local' && (
-          <span className="mode-pill" title="Add Firebase config in .env to share with friends on other devices">
-            Saved in this browser
-          </span>
-        )}
+        <span className="mode-pill" title={store.mode === 'server' ? 'Data is stored by the Express backend' : 'Data is stored in Firebase'}>
+          {store.mode === 'server' ? 'Express API' : 'Firebase'}
+        </span>
       </header>
       <main className="page">
         <Routes>

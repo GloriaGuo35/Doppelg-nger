@@ -12,8 +12,9 @@ How well do your friends really know you, and can an AI beat them?
 
 **Demo moment:** a friend finishes and sees "You: 80% vs AI: 40%", plus a verdict about what they got right.
 
-No API key is needed. AI runs through the **Ollama API** on your own machine (localhost). If Ollama isn't running, the
-app uses a built-in personality engine instead.
+**Tech stack:** React + TypeScript frontend (HTML/CSS/JS), an **Express backend with its own REST API**, and the
+**Ollama API** for AI. No API key is needed: Ollama runs on your own machine. If Ollama isn't running, the app uses a
+built-in personality engine instead.
 
 ## How scoring works
 
@@ -31,7 +32,9 @@ app uses a built-in personality engine instead.
 | Match scoring | `src/core/scoring.ts` |
 | Built-in engine (profile, AI guesses, verdicts) | `src/core/engine.ts` |
 | Ollama client and the AI functions | `src/lib/localAI.ts`, `src/lib/brain.ts` |
-| Storage: Firebase Firestore, or browser storage | `src/lib/store.ts`, `firebase.ts`, `local.ts` |
+| **Express backend:** REST API and JSON-file database | `server/app.ts`, `server/db.ts`, `server/index.ts` |
+| Backend ↔ Ollama connection | `server/ollama.ts` |
+| Frontend API client | `src/lib/api.ts` (optional Firebase alternative: `src/lib/firebase.ts`) |
 | Pages: home, your questions, your results, friend quiz | `src/pages/` |
 | Security rules | `firestore.rules` |
 
@@ -47,7 +50,49 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. That's all you need. Data is saved in your browser and replies come from the built-in engine.
+This starts both parts:
+- the **Express API** on http://localhost:8787
+- the **website** on http://localhost:5173 (open this one; it forwards `/api` calls to Express)
+
+Data is saved in `data/db.json`. To play as a friend on the same computer, open the share link in a private/incognito
+window, since each browser counts as a different person. Friends on the same Wi-Fi can use the "Network" address that
+`npm run dev` prints.
+
+**Production / demo day:** build once, then one command serves the website and the API on port 8787:
+
+```bash
+npm run build
+```
+
+```bash
+npm start
+```
+
+## The REST API
+
+Every request sends an `X-User-Id` header: a random ID each browser makes for itself. It's how the server knows who
+owns a game, so it's never shown to other users. In Postman, set it to any string of 8+ letters/numbers.
+
+| Method | Endpoint | Who | What it does |
+|---|---|---|---|
+| GET | `/api/health` | anyone | Server status |
+| POST | `/api/games` | anyone | Create a game. Body: `{ "name": "Gloria" }` |
+| GET | `/api/games/mine` | anyone | Games you own |
+| GET | `/api/games/:id` | anyone | A game's name and personality profile |
+| PATCH | `/api/games/:id` | owner | Update `name`, `status` or `profile` |
+| DELETE | `/api/games/:id` | owner | Delete a game |
+| PUT | `/api/games/:id/answers` | owner | Save your 25 answers. Body: `{ "answers": [{ "questionId", "value" }] }` |
+| GET | `/api/games/:id/answers` | owner, or a friend after playing | The real answers |
+| POST | `/api/games/:id/runs` | friends (once each); owner for the AI | Submit 5 bonus guesses. Body: `{ "playerName", "guesses": [...] }` |
+| GET | `/api/games/:id/runs` | owner, or a friend after playing | Everyone's guesses and verdicts |
+| GET | `/api/games/:id/played` | anyone | Whether you've played, and your run ID |
+| PATCH | `/api/games/:id/runs/:runId/insight` | that run's player | Save the AI verdict. Body: `{ "insight": { "headline", "text" } }` |
+| GET | `/api/games/:id/leaderboard` | owner, or a friend after playing | Ranked match percentages |
+| GET | `/llm-status`, `*` `/llm/...` | anyone | Ollama status, and requests forwarded to Ollama |
+
+The server validates everything: answers must be real options, friends can only guess the 5 bonus questions, each
+friend plays once, and answers stay secret until you've played. Errors come back as `{ "error": "..." }` with a
+proper status code (400, 401, 403, 404, 409).
 
 ### Optional: Ollama for real AI (no API key)
 
@@ -94,13 +139,14 @@ LOCAL_LLM_URL=http://localhost:11434   # Ollama's default
 `LOCAL_LLM_URL` to their address (LM Studio uses `http://localhost:1234`). The app detects which kind of server it's
 talking to.
 
-**How it connects:** the browser calls `/llm/...` on the Vite dev server, which proxies it to Ollama, so there are no
-CORS issues. Ollama is only reachable from the computer running it. Friends playing on other devices get verdicts from the
+**How it connects:** the browser calls `/llm/...` on the Express backend, which forwards it to Ollama, so there are
+no CORS issues. Ollama is only reachable from the computer running it. Friends playing on other devices get verdicts from the
 built-in engine. The AI's own answers and verdict are made once, on your computer, when you finish your questions.
 
-### Optional: Firebase (share with friends on other devices)
+### Optional: Firebase instead of the Express database
 
-Without Firebase, everything lives in one browser, so share links only work on the same device. To share for real:
+The Express backend is the default. If you'd rather host the data in Firebase (e.g. to deploy the website as static
+files), the app also supports Firestore. Express is still used for Ollama.
 
 1. Create a project at https://console.firebase.google.com.
 2. Turn on **Authentication → Anonymous** sign-in.
@@ -136,7 +182,7 @@ npm run build && firebase deploy
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Dev server with the local AI proxy |
-| `npm test` | Unit tests (questions, scoring, engine, Ollama response parsing) |
+| `npm run dev` | Express API + website, with auto-reload |
+| `npm start` | Production: API + built website on one port |
+| `npm test` | Unit tests plus REST API tests |
 | `npm run build` | Typecheck and production build in `dist/` |
-| `npm run preview` | Serve the production build locally (the local AI proxy works here too) |

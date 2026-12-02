@@ -77,7 +77,6 @@ export default function Dashboard() {
               Open friend view
             </Link>
           </div>
-          {store.mode === 'local' && <span className="small muted">Saved in this browser only, so the link works on this device. Add Firebase to share it.</span>}
         </div>
       </section>
 

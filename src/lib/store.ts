@@ -1,7 +1,7 @@
 import type { Answer, Insight, PredictionRun, Replica } from '../core/types';
 import type { FirebaseOptions } from 'firebase/app';
 import { firebaseConfig } from './config';
-import { localStore } from './local';
+import { apiStore } from './api';
 
 export type ReplicaPatch = Partial<Pick<Replica, 'name' | 'status' | 'profile'>>;
 export type NewRun = Omit<PredictionRun, 'id' | 'createdAt' | 'insight'>;
@@ -9,9 +9,9 @@ export type NewRun = Omit<PredictionRun, 'id' | 'createdAt' | 'insight'>;
 /** The ID used for the AI's own run. */
 export const AI_RUN_ID = 'ai-replica';
 
-/** Everything the app persists. Backed by Firebase, or by localStorage in local mode. */
+/** Everything the app persists. Backed by our Express API by default, or by Firebase if configured. */
 export interface Store {
-  mode: 'firebase' | 'local';
+  mode: 'server' | 'firebase';
   /** A stable ID for this browser's user (Firebase anonymous auth UID in Firebase mode). */
   uid(): Promise<string>;
 
@@ -28,7 +28,8 @@ export interface Store {
   /** Submit a friend's (or, with `runId`, the AI's) answers. Returns the stored run's ID. */
   submitRun(id: string, run: NewRun, runId?: string): Promise<string>;
   listRuns(id: string): Promise<PredictionRun[]>;
-  hasPlayed(id: string): Promise<boolean>;
+  /** The ID of this user's run if they've already played, else null. */
+  playedRunId(id: string): Promise<string | null>;
   /** Save the AI-written compatibility verdict on a run. */
   setInsight(id: string, runId: string, insight: Insight): Promise<void>;
 }
@@ -49,4 +50,4 @@ function lazyFirebaseStore(config: FirebaseOptions): Store {
   });
 }
 
-export const store: Store = firebaseConfig ? lazyFirebaseStore(firebaseConfig) : localStore();
+export const store: Store = firebaseConfig ? lazyFirebaseStore(firebaseConfig) : apiStore();

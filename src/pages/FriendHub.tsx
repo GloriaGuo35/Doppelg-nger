@@ -19,18 +19,18 @@ export default function FriendHub() {
   const [tab, setTab] = useState<Tab>('results');
 
   const base = useAsync(async () => {
-    const [replica, uid, played] = await Promise.all([store.getReplica(id), store.uid(), store.hasPlayed(id)]);
-    return { replica, uid, played };
+    const [replica, uid, playedRun] = await Promise.all([store.getReplica(id), store.uid(), store.playedRunId(id)]);
+    return { replica, uid, playedRun };
   }, [id]);
 
   if (base.loading) return <Loading />;
   if (base.error) return <ErrorBox error={base.error} />;
-  const { replica, uid, played } = base.data!;
+  const { replica, uid, playedRun } = base.data!;
   if (!replica) return <div className="card center">This game doesn't exist (or the link is wrong). <Link to="/">Make your own →</Link></div>;
   if (replica.status !== 'ready' || !replica.profile) return <div className="card center">{replica.name}'s game isn't ready yet. Check back soon!</div>;
 
-  const isOwner = replica.ownerId === uid && store.mode === 'firebase';
-  const done = played || !!runId;
+  const isOwner = replica.ownerId === uid;
+  const myRun = runId ?? playedRun ?? undefined;
 
   if (isOwner) {
     return (
@@ -83,7 +83,7 @@ export default function FriendHub() {
         </div>
       </section>
 
-      {!done ? (
+      {!myRun ? (
         <GuessGame replica={replica} playerName={name} onDone={setRunId} />
       ) : (
         <>
@@ -96,7 +96,7 @@ export default function FriendHub() {
             ]}
           />
           {tab === 'results' ? (
-            <Leaderboard replica={replica} highlightRunId={runId ?? uid} />
+            <Leaderboard replica={replica} highlightRunId={myRun} />
           ) : (
             <ProfileCard name={replica.name} profile={replica.profile} />
           )}
