@@ -64,7 +64,7 @@ export default function Dashboard() {
           <p className="muted">{replica.profile.archetype}</p>
         </div>
         <div className="share">
-          <span className="small muted">Send this link to friends. They answer your 25 questions as you.</span>
+          <span className="small muted">Send this link to friends. They guess your 5 bonus answers.</span>
           <code className="share-link">{link}</code>
           <div className="row">
             <CopyButton text={link} />
@@ -86,7 +86,7 @@ export default function Dashboard() {
           <ScoreRing value={ai?.percent ?? null} size={72} />
           <div>
             <strong>AI compatibility</strong>
-            <div className="muted small">How many answers the AI matched from your profile alone</div>
+            <div className="muted small">How many of your 5 bonus answers the AI guessed</div>
           </div>
         </div>
         <div className="card stat">

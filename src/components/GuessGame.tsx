@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { ALL_QUESTIONS, CATEGORY_LABEL } from '../core/questions';
+import { BONUS_QUESTIONS as QUESTIONS } from '../core/questions';
 import type { Replica } from '../core/types';
 import { store } from '../lib/store';
 import QuestionInput from './QuestionInput';
 
-/** A friend answers the same 25 questions the way they think the person did. */
+/** A friend guesses the person's answers to the 5 bonus questions. */
 export default function GuessGame({ replica, playerName, onDone }: { replica: Replica; playerName: string; onDone: (runId: string) => void }) {
   const [index, setIndex] = useState(-1);
   const [guesses, setGuesses] = useState<Record<string, string>>({});
@@ -18,7 +18,7 @@ export default function GuessGame({ replica, playerName, onDone }: { replica: Re
       const runId = await store.submitRun(replica.id, {
         playerName,
         isAI: false,
-        guesses: ALL_QUESTIONS.filter((q) => map[q.id]).map((q) => ({ questionId: q.id, value: map[q.id] })),
+        guesses: QUESTIONS.filter((q) => map[q.id]).map((q) => ({ questionId: q.id, value: map[q.id] })),
       });
       onDone(runId);
     } catch (e) {
@@ -33,8 +33,8 @@ export default function GuessGame({ replica, playerName, onDone }: { replica: Re
         <p className="eyebrow">How well do you know {replica.name}?</p>
         <h2>Answer as {replica.name}</h2>
         <p className="lead">
-          {replica.name} answered {ALL_QUESTIONS.length} multiple-choice questions. Pick what you think they chose. The AI has
-          already had a go. Can you beat it?
+          Guess how {replica.name} answered {QUESTIONS.length} questions. The AI has already had a go, using{' '}
+          {replica.name}'s personality profile. Can you beat it?
         </p>
         <button className="btn btn-primary" onClick={() => setIndex(0)}>
           Start
@@ -43,20 +43,20 @@ export default function GuessGame({ replica, playerName, onDone }: { replica: Re
     );
   }
 
-  const q = ALL_QUESTIONS[index];
-  const isLast = index === ALL_QUESTIONS.length - 1;
+  const q = QUESTIONS[index];
+  const isLast = index === QUESTIONS.length - 1;
   const advance = (map: Record<string, string>) => (isLast ? submit(map) : setIndex(index + 1));
 
   return (
     <div className="quiz">
       <div className="progress">
-        <div className="progress-fill" style={{ width: `${(index / ALL_QUESTIONS.length) * 100}%` }} />
+        <div className="progress-fill" style={{ width: `${(index / QUESTIONS.length) * 100}%` }} />
       </div>
       <div className="card quiz-card" key={q.id}>
         <div className="quiz-meta">
-          <span className={`chip cat-${q.category}`}>{CATEGORY_LABEL[q.category]}</span>
+          <span className="chip cat-bonus">Guess {replica.name}'s answer</span>
           <span className="muted small">
-            {index + 1} / {ALL_QUESTIONS.length}
+            {index + 1} / {QUESTIONS.length}
           </span>
         </div>
         <p className="muted small">What did {replica.name} pick?</p>

@@ -68,9 +68,9 @@ export default function Questionnaire() {
       const { value: profile } = await makeProfile(replica!.name, core);
       await store.updateReplica(id, { profile });
 
-      // The AI takes the quiz too, seeing only the profile (never the answers).
-      setBuilding('The AI is taking your quiz…');
-      const { value: guesses } = await aiAnswers(replica!.name, profile, ALL_QUESTIONS);
+      // The AI guesses the 5 bonus answers from the profile and core answers (never the bonus answers).
+      setBuilding('The AI is guessing your bonus answers…');
+      const { value: guesses } = await aiAnswers(replica!.name, profile, core, BONUS_QUESTIONS);
       const run = { playerName: 'AI', isAI: true, guesses };
       await store.submitRun(id, run, AI_RUN_ID);
 
@@ -129,8 +129,8 @@ export default function Questionnaire() {
           <p className="eyebrow">Round 2 of 2</p>
           <h2>5 bonus questions ⭐</h2>
           <p className="lead">
-            Nearly done! These five are just for the game. Your friends will answer all 25 questions the way they think you
-            did, and so will the AI.
+            Nearly done! These are the 5 questions your friends and the AI will try to guess. The AI never sees these answers.
+            It has to work them out from your personality.
           </p>
           <div className="quiz-nav">
             <button className="btn" onClick={() => setIndex(index - 1)}>

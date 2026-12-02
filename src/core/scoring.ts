@@ -1,5 +1,5 @@
-import { ALL_QUESTIONS, CATEGORY_LABEL } from './questions';
-import type { Answer, Category, PredictionRun } from './types';
+import { BONUS_QUESTIONS } from './questions';
+import type { Answer, PredictionRun, Question } from './types';
 
 const norm = (s: string) => s.trim().toLowerCase();
 
@@ -8,55 +8,30 @@ export function scoreGuess(guess: string | undefined, truth: string | undefined)
   return guess && truth && norm(guess) === norm(truth) ? 1 : 0;
 }
 
-export interface CategoryScore {
-  category: Category;
-  label: string;
-  matched: number;
-  total: number;
-  percent: number;
-}
-
 export interface RunScore {
   run: PredictionRun;
   matched: number;
   total: number;
   /** 0..100: the match percentage */
   percent: number;
-  categories: CategoryScore[];
   perQuestion: Record<string, number>;
 }
 
-export function scoreRun(run: PredictionRun, truth: Answer[]): RunScore {
+/** Score a run. Friends and the AI both guess only the 5 bonus questions. */
+export function scoreRun(run: PredictionRun, truth: Answer[], questions: Question[] = BONUS_QUESTIONS): RunScore {
   const truthMap = new Map(truth.map((a) => [a.questionId, a.value]));
   const guessMap = new Map(run.guesses.map((g) => [g.questionId, g.value]));
   const perQuestion: Record<string, number> = {};
-  const cats = new Map<Category, { matched: number; total: number }>();
   let matched = 0;
   let total = 0;
-  for (const q of ALL_QUESTIONS) {
+  for (const q of questions) {
     if (!truthMap.has(q.id)) continue;
     const p = scoreGuess(guessMap.get(q.id), truthMap.get(q.id));
     perQuestion[q.id] = p;
     matched += p;
     total += 1;
-    const c = cats.get(q.category) ?? { matched: 0, total: 0 };
-    c.matched += p;
-    c.total += 1;
-    cats.set(q.category, c);
   }
-  return {
-    run,
-    matched,
-    total,
-    percent: total ? Math.round((matched / total) * 100) : 0,
-    perQuestion,
-    categories: [...cats].map(([category, c]) => ({
-      category,
-      label: CATEGORY_LABEL[category],
-      ...c,
-      percent: Math.round((c.matched / c.total) * 100),
-    })),
-  };
+  return { run, matched, total, percent: total ? Math.round((matched / total) * 100) : 0, perQuestion };
 }
 
 /** Leaderboard, best first. The AI sorts above a friend on ties. */

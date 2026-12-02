@@ -37,8 +37,8 @@ export default function Home() {
           <span className="grad">really know you</span>?
         </h1>
         <p className="lead">
-          Answer 25 quick multiple-choice questions about your preferences, decisions, humor and opinions. Send the link to
-          friends and see who matches you best. An AI reads your personality profile and plays too.
+          Answer 25 quick multiple-choice questions about yourself. Then send a link to friends and see who can guess your
+          bonus answers. An AI reads your personality profile and tries too.
         </p>
 
         <form className="create" onSubmit={create}>
@@ -53,8 +53,8 @@ export default function Home() {
       <section className="steps">
         {[
           ['1', 'Answer 20 questions', 'Multiple choice, about how you think, decide, laugh and what you believe.'],
-          ['2', 'Plus 5 bonus ones', 'Then get your AI-generated personality profile.'],
-          ['3', 'Send the link', 'Friends answer the exact same 25 questions the way they think you did.'],
+          ['2', 'Plus 5 bonus ones', 'These are the ones your friends and the AI will try to guess.'],
+          ['3', 'Send the link', 'Friends guess how you answered the 5 bonus questions.'],
           ['4', 'See the match %', 'Everyone gets a match score and an AI compatibility verdict. Can they beat the AI?'],
         ].map(([n, title, body]) => (
           <div key={n} className="step card">

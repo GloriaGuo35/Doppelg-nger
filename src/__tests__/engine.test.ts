@@ -55,15 +55,15 @@ describe('buildProfile', () => {
   });
 });
 
-describe('predictAnswers (the AI player)', () => {
-  it('answers every question with a legal option', () => {
-    const guesses = predictAnswers(profile, ALL_QUESTIONS);
-    expect(guesses).toHaveLength(25);
-    for (const g of guesses) expect(ALL_QUESTIONS.find((q) => q.id === g.questionId)!.options).toContain(g.value);
+describe('predictAnswers (the AI guessing the bonus round)', () => {
+  it('answers every bonus question with a legal option', () => {
+    const guesses = predictAnswers(profile, BONUS_QUESTIONS);
+    expect(guesses).toHaveLength(5);
+    for (const g of guesses) expect(BONUS_QUESTIONS.find((q) => q.id === g.questionId)!.options).toContain(g.value);
   });
 
   it('predicts a consistent person better than chance', () => {
-    const run: PredictionRun = { id: 'ai', playerName: 'AI', isAI: true, createdAt: 0, guesses: predictAnswers(profile, ALL_QUESTIONS) };
+    const run: PredictionRun = { id: 'ai', playerName: 'AI', isAI: true, createdAt: 0, guesses: predictAnswers(profile, BONUS_QUESTIONS) };
     expect(scoreRun(run, EXTROVERT).percent).toBeGreaterThan(40); // chance is ~25%
   });
 });
@@ -78,13 +78,13 @@ describe('scoring', () => {
     expect(scoreGuess(undefined, 'Sushi')).toBe(0);
   });
 
-  it('computes a match percentage and category breakdown', () => {
-    const half = truth.map((a, i) => (i % 2 ? a : { ...a, value: 'nope' }));
-    const s = scoreRun(run('a', half), truth);
-    expect(s.total).toBe(25);
-    expect(s.matched).toBe(12);
-    expect(s.percent).toBe(48);
-    expect(s.categories.map((c) => c.category)).toEqual(['preferences', 'decisions', 'humor', 'opinions', 'values', 'bonus']);
+  it('scores only the 5 bonus questions', () => {
+    // Core answers don't count, even if a guess for them is present.
+    const guesses = truth.map((a) => (a.questionId === 'b_party' || a.questionId === 'b_lost' ? { ...a, value: 'nope' } : a));
+    const s = scoreRun(run('a', guesses), truth);
+    expect(s.total).toBe(5);
+    expect(s.matched).toBe(3);
+    expect(s.percent).toBe(60);
   });
 
   it('ranks best first, AI ahead on ties', () => {

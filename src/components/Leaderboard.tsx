@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { writeInsight } from '../core/engine';
-import { ALL_QUESTIONS, CATEGORY_LABEL } from '../core/questions';
+import { BONUS_QUESTIONS } from '../core/questions';
 import { rankRuns, scoreGuess, type RunScore } from '../core/scoring';
 import type { Insight, Replica } from '../core/types';
 import { compatibilityInsight } from '../lib/brain';
@@ -19,27 +19,9 @@ function InsightBox({ insight, loading }: { insight?: Insight; loading?: boolean
   );
 }
 
-function CategoryBars({ score }: { score: RunScore }) {
-  return (
-    <div className="cat-bars">
-      {score.categories.map((c) => (
-        <div key={c.category} className="cat-bar">
-          <span className="cat-name">{c.label}</span>
-          <span className="rank-bar">
-            <span style={{ width: `${c.percent}%` }} className={score.run.isAI ? 'ai' : ''} />
-          </span>
-          <span className="muted small">
-            {c.matched}/{c.total}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /**
- * Results: match % for every friend and for the AI, AI-written compatibility verdicts,
- * and a question-by-question breakdown. `highlightRunId` is the viewer's own run.
+ * Results: match % (out of the 5 bonus questions) for every friend and for the AI,
+ * AI-written compatibility verdicts, and the answers. `highlightRunId` is the viewer's own run.
  */
 export default function Leaderboard({ replica, highlightRunId }: { replica: Replica; highlightRunId?: string }) {
   const data = useAsync(async () => {
@@ -108,7 +90,6 @@ export default function Leaderboard({ replica, highlightRunId }: { replica: Repl
             </div>
           </div>
           <InsightBox insight={myInsight ?? mine.run.insight} loading={generating && !myInsight} />
-          <CategoryBars score={mine} />
         </div>
       )}
 
@@ -134,7 +115,6 @@ export default function Leaderboard({ replica, highlightRunId }: { replica: Repl
                   </summary>
                   <div className="rank-detail">
                     <InsightBox insight={insightFor(r)} />
-                    <CategoryBars score={r} />
                   </div>
                 </details>
               </li>
@@ -158,16 +138,13 @@ export default function Leaderboard({ replica, highlightRunId }: { replica: Repl
               </tr>
             </thead>
             <tbody>
-              {ALL_QUESTIONS.filter((q) => truthMap.has(q.id)).map((q) => {
+              {BONUS_QUESTIONS.filter((q) => truthMap.has(q.id)).map((q) => {
                 const truthV = truthMap.get(q.id)!;
                 const right = friends.filter((r) => scoreGuess(guessOf(r, q.id), truthV) === 1).length;
                 const cell = (g?: string) => <td className={scoreGuess(g, truthV) ? 'hit' : 'miss'}>{g ?? '–'}</td>;
                 return (
                   <tr key={q.id}>
-                    <td>
-                      {q.prompt}
-                      <div className="muted small">{CATEGORY_LABEL[q.category]}</div>
-                    </td>
+                    <td>{q.prompt}</td>
                     <td>
                       <strong>{truthV}</strong>
                     </td>

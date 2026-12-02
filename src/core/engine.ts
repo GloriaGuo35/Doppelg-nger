@@ -3,7 +3,7 @@
  * Used whenever Ollama isn't running (and to fill gaps in a model's output).
  *
  *  - buildProfile:   multiple-choice answers → personality profile
- *  - predictAnswers: the AI player's answers, worked out from the profile alone
+ *  - predictAnswers: the AI's guesses for the bonus questions, worked out from the profile
  *  - writeInsight:   a compatibility verdict for one player's score
  */
 import { findQuestion, TRAIT_KEYS, TRAIT_META } from './questions';
@@ -111,23 +111,15 @@ export function predictAnswers(profile: PersonalityProfile, questions: Question[
 
 /** A compatibility verdict for one player. */
 export function writeInsight(name: string, score: RunScore): Insight {
-  const { run, percent, categories } = score;
-  const sorted = [...categories].sort((a, b) => b.percent - a.percent);
-  const best = sorted[0];
-  const worst = sorted[sorted.length - 1];
-  const who = run.isAI ? 'The AI' : run.playerName;
-  const parts = [`${who} matched ${score.matched} of ${score.total} of ${name}'s answers.`];
-  if (best && worst && best.percent !== worst.percent) {
-    parts.push(
-      worst.percent < 50
-        ? `Strongest on ${best.label.toLowerCase()} (${best.percent}%), but ${worst.label.toLowerCase()} was a mystery (${worst.percent}%).`
-        : `Strongest on ${best.label.toLowerCase()} (${best.percent}%), and solid across the board.`,
-    );
-  } else if (best) {
-    parts.push('Pretty even across every category.');
-  }
-  if (run.isAI) parts.push(`Not bad for something that only read a personality profile.`);
-  else if (percent >= 65) parts.push(`${run.playerName} clearly pays attention.`);
-  else if (percent < 35) parts.push(`Time for ${run.playerName} and ${name} to hang out more.`);
+  const { run, percent, matched, total } = score;
+  const parts = [
+    run.isAI
+      ? `The AI guessed ${matched} of ${name}'s ${total} bonus answers from their personality alone.`
+      : `${run.playerName} guessed ${matched} of ${name}'s ${total} bonus answers.`,
+  ];
+  if (run.isAI) parts.push(matched >= 3 ? 'Turns out that profile is pretty accurate.' : `${name} is harder to predict than they look.`);
+  else if (percent >= 80) parts.push(`${run.playerName} clearly pays attention.`);
+  else if (percent >= 40) parts.push('Not bad, but there are still a few surprises.');
+  else parts.push(`Time for ${run.playerName} and ${name} to hang out more.`);
   return { headline: tierFor(percent), text: parts.join(' ') };
 }

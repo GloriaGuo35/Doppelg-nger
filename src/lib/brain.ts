@@ -166,23 +166,28 @@ export async function makeProfile(name: string, answers: Answer[]): Promise<Brai
 }
 
 /**
- * The AI takes the quiz: it predicts how the person answered every question,
- * using ONLY their personality profile (never their actual answers).
+ * The AI guesses the 5 bonus answers. It sees the personality profile and the 20 core
+ * answers, but never the bonus answers themselves.
  */
-export async function aiAnswers(name: string, profile: PersonalityProfile, questions: Question[]): Promise<BrainResult<Answer[]>> {
+export async function aiAnswers(
+  name: string,
+  profile: PersonalityProfile,
+  coreAnswers: Answer[],
+  questions: Question[],
+): Promise<BrainResult<Answer[]>> {
   const base = engine.predictAnswers(profile, questions);
   return withFallback(
     async () => {
       const list = questions.map((q) => `- "${q.id}": ${q.prompt} Options: ${q.options.map((o) => `"${o}"`).join(', ')}`).join('\n');
       const raw = await complete({
-        system: `You predict how a specific person answers multiple-choice questions, based only on their personality profile.
-Think about what someone with exactly this personality would pick. Reply with a single JSON object and nothing else.`,
+        system: `You predict how a specific person answers multiple-choice questions, based on their personality profile
+and their answers to other questions. Think about what exactly this person would pick. Reply with a single JSON object and nothing else.`,
         schema: answerSchema(questions),
         temperature: 0.3,
         messages: [
           {
             role: 'user',
-            content: `${name}'s personality profile:\n${profileToText(profile)}\n\nFor each question, pick the option ${name} most likely chose. Copy the option text exactly.\n${list}\n\nReply with a JSON object mapping each question id to the chosen option.`,
+            content: `${name}'s personality profile:\n${profileToText(profile)}\n\n${name}'s answers to other questions:\n${answersToText(coreAnswers)}\n\nNow predict these new questions. For each question, pick the option ${name} most likely chose. Copy the option text exactly.\n${list}\n\nReply with a JSON object mapping each question id to the chosen option.`,
           },
         ],
       });
@@ -209,7 +214,7 @@ export async function compatibilityInsight(name: string, score: RunScore, truth:
         })
         .filter(Boolean)
         .join('\n');
-      const who = score.run.isAI ? 'an AI that only read a personality profile of ' + name : `${name}'s friend ${score.run.playerName}`;
+      const who = score.run.isAI ? `an AI guessing ${name}'s 5 bonus answers from their personality profile` : `${name}'s friend ${score.run.playerName}`;
       const raw = await complete({
         system: `You write short, fun compatibility verdicts for a "how well do you know me" game. Be playful and specific:
 mention a couple of the actual hits or misses. Reply with a single JSON object and nothing else.`,
@@ -218,8 +223,7 @@ mention a couple of the actual hits or misses. Reply with a single JSON object a
         messages: [
           {
             role: 'user',
-            content: `The guesser is ${who}. They matched ${score.matched}/${score.total} (${score.percent}%).
-By category: ${score.categories.map((c) => `${c.label} ${c.percent}%`).join(', ')}.
+            content: `The guesser is ${who}. They guessed ${score.matched} of ${name}'s ${score.total} bonus answers (${score.percent}%).
 
 ${lines}
 

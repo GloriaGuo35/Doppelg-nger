@@ -52,7 +52,7 @@ export default function FriendHub() {
           <div className="face face-b" />
         </div>
         <h2>How well do you know {replica.name}?</h2>
-        <p className="muted">Answer 25 questions the way {replica.name} did, then see your match percentage, and whether you beat the AI.</p>
+        <p className="muted">Guess how {replica.name} answered 5 questions, then see your match percentage, and whether you beat the AI.</p>
         <form
           className="create"
           onSubmit={(e) => {
