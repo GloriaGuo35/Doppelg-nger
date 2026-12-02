@@ -1,0 +1,62 @@
+rules_version = '2';
+
+// Doppelgänger security rules.
+// Everyone signs in anonymously, so request.auth.uid identifies a browser.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+
+    match /replicas/{rid} {
+      function replica() { return get(/databases/$(database)/documents/replicas/$(rid)).data; }
+      function isOwner() { return signedIn() && replica().ownerId == request.auth.uid; }
+      // A friend has played once their run document exists.
+      function hasPlayed() {
+        return signedIn() && exists(/databases/$(database)/documents/replicas/$(rid)/runs/$(request.auth.uid));
+      }
+
+      // Anyone with the link can see the persona (needed to chat with it).
+      allow read: if true;
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 60;
+      allow update: if signedIn()
+        && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+
+      // Secret-round answers: hidden from friends until they've submitted their guesses.
+      match /private/{docId} {
+        allow read: if isOwner() || hasPlayed();
+        allow write: if isOwner();
+      }
+
+      // Guessing-game runs. Friends get exactly one, stored under their uid, and can't edit it.
+      // The owner writes the AI replica's run under the fixed id "ai-replica".
+      match /runs/{runId} {
+        allow read: if isOwner() || hasPlayed();
+        allow create: if signedIn() && (
+          (runId == request.auth.uid && !isOwner() && request.resource.data.isAI == false)
+          || (runId == 'ai-replica' && isOwner())
+        );
+        allow update: if runId == 'ai-replica' && isOwner();
+        allow delete: if isOwner();
+      }
+
+      // Ask & Verify. Anyone can ask; only the real person can answer.
+      match /questions/{qid} {
+        allow read: if true;
+        allow create: if signedIn()
+          && request.resource.data.askerId == request.auth.uid
+          && request.resource.data.question is string
+          && request.resource.data.question.size() <= 500
+          && !('realAnswer' in request.resource.data)
+          && !('match' in request.resource.data);
+        allow update: if isOwner()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['realAnswer', 'match', 'answeredAt']);
+        allow delete: if isOwner();
+      }
+    }
+  }
+}
